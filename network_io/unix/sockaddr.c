@@ -368,6 +368,17 @@ static apr_status_t call_resolver(apr_sockaddr_t **sa,
     }
 #endif
 
+#ifdef AI_NUMERICHOST
+    /* No host name has a colon, so this can only be an IPv6 address. Don't
+     * let it be looked up as a name: some systems (e.g. FreeBSD) send a DNS
+     * query for "2001:db8::1" when asked for AF_INET, as done first with
+     * APR_IPV4_ADDR_OK.
+     */
+    if (hostname && strchr(hostname, ':')) {
+        hints.ai_flags |= AI_NUMERICHOST;
+    }
+#endif
+
     if(hostname == NULL) {
 #ifdef AI_PASSIVE
         /* If hostname is NULL, assume we are trying to bind to all

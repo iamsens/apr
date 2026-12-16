@@ -104,6 +104,43 @@ static void test_addr_info(abts_case *tc, void *data)
     ABTS_INT_EQUAL(tc, 0, ntohs(sa->sa.sin.sin_port));
 }
 
+/* An IPv6 address is taken as is whichever family is preferred, and is not
+ * an IPv4 address
+ */
+static void test_addr_ipv6_flags(abts_case *tc, void *data)
+{
+#if APR_HAVE_IPV6
+    static const char *const addrs[] = { "::1", "2001:db8::1" };
+    static const apr_int32_t flags[] = {
+        0, APR_IPV4_ADDR_OK, APR_IPV6_ADDR_OK
+    };
+    apr_sockaddr_t *sa;
+    apr_status_t rv;
+    char *ip;
+    int i, j;
+
+    for (i = 0; i < (int)(sizeof(addrs) / sizeof(addrs[0])); i++) {
+        for (j = 0; j < (int)(sizeof(flags) / sizeof(flags[0])); j++) {
+            rv = apr_sockaddr_info_get(&sa, addrs[i], APR_UNSPEC, 80,
+                                       flags[j], p);
+            APR_ASSERT_SUCCESS(tc, addrs[i], rv);
+            if (rv != APR_SUCCESS) {
+                continue;
+            }
+            ABTS_INT_EQUAL(tc, APR_INET6, sa->family);
+            ABTS_INT_EQUAL(tc, 80, sa->port);
+            rv = apr_sockaddr_ip_get(&ip, sa);
+            APR_ASSERT_SUCCESS(tc, addrs[i], rv);
+            ABTS_STR_EQUAL(tc, addrs[i], ip);
+        }
+        rv = apr_sockaddr_info_get(&sa, addrs[i], APR_INET, 80, 0, p);
+        ABTS_ASSERT(tc, addrs[i], rv != APR_SUCCESS);
+    }
+#else
+    ABTS_NOT_IMPL(tc, "IPv6 addresses");
+#endif
+}
+
 /* Which host names apr_sockaddr_info_get() takes for AF_UNIX paths, with
  * APR_UNSPEC or APR_UNIX: absolute ones, never UNC ones on Windows
  */
@@ -1330,6 +1367,7 @@ abts_suite *testsock(abts_suite *suite)
     suite = ADD_SUITE(suite)
     socket_name = IPV4_SOCKET_NAME;
     abts_run_test(suite, test_addr_info, NULL);
+    abts_run_test(suite, test_addr_ipv6_flags, NULL);
     abts_run_test(suite, test_addr_copy, NULL);
     abts_run_test(suite, test_addr_unix_path, NULL);
     abts_run_test(suite, test_serv_by_name, NULL);

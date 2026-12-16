@@ -1,6 +1,10 @@
                                                      -*- coding: utf-8 -*-
 Changes for APR 2.0.0
 
+  *) apr_sockaddr_info_get: Never look up an IPv6 address as a host name.
+     With APR_IPV4_ADDR_OK it was first sent as a DNS query on some systems,
+     such as FreeBSD.  PR 70263.  [Serhii Vasylchenko]
+
   *) apr_pollset, apr_pollcb: On Windows, the select and poll methods
      wake up through an AF_UNIX socket pair rather than a loopback TCP
      connection, where AF_UNIX is supported (see the APR_UNIX entry).
